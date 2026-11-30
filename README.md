@@ -23,7 +23,17 @@ pip install -r requirements.txt
 python tools/analyze_stl.py
 ```
 
-## Quick start for friends (Windows)
+## Quick start for friends (Windows, no Python needed)
+
+Download `Armor-Fitter-Windows.zip` from the latest release, unzip it, and
+double-click **Armor Fitter.exe**. Profiles and exported STLs are saved in
+the `profiles` and `output` folders next to the .exe. (Windows may warn that
+the app is from an unknown publisher; click **More info > Run anyway**.)
+
+To build the .exe yourself: double-click `build_exe.bat`. The zip lands in
+`dist\`.
+
+## Quick start from source (Windows)
 
 1. Install Python 3.11 or newer from https://www.python.org/downloads/ and
    tick **Add python.exe to PATH** in the installer.

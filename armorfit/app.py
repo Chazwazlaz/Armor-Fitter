@@ -26,9 +26,15 @@ from .engine import load_original, resize  # noqa: E402
 from .pins import PIN_FITS, PIN_SIZES, PinOptions, export_for_print, fits_bed  # noqa: E402
 from .profile import LENGTH_FIELDS, UNIT_TO_MM, Profile  # noqa: E402
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if getattr(sys, "frozen", False):
+    # Running as "Armor Fitter.exe": the bundled files are unpacked in
+    # sys._MEIPASS, and people's profiles and exports go next to the .exe.
+    BUNDLE = sys._MEIPASS
+    ROOT = os.path.dirname(sys.executable)
+else:
+    BUNDLE = ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PROFILES = os.path.join(ROOT, "profiles")
-ORIGINALS = os.path.join(ROOT, "models", "original")
+ORIGINALS = os.path.join(BUNDLE, "models", "original")
 OUTPUT = os.path.join(ROOT, "output")
 
 LABELS = {
