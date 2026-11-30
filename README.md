@@ -37,7 +37,7 @@ python app.py
    with a warning if it's too big for the P1P.
 4. **Export STLs** writes the print files to `output/<name>/` and offers to
    open the folder. With **Add alignment pins** ticked (the default), every
-   seam gets matching 5.3 mm holes, any part too big for the P1P is cut in
+   seam gets matching pin holes, any part too big for the P1P is cut in
    two with holes across the new cut too, and a `Pins (N).stl` file holds
    the 5 mm pins to print and glue in.
 5. **Open STL file...** previews any STL, for example ones you exported earlier.
@@ -72,8 +72,17 @@ the shell's thickness and the details' depth unchanged.
 
 ## Alignment pins
 
-- Pins are 5 mm across and 15 mm long; holes are 5.3 mm across and 8.5 mm
-  deep on each side, so there's room for glue.
+- Pins are 15 mm long and 4, 5 (default) or 6 mm across. Holes go 8.5 mm
+  deep into each side.
+- **Fit** sets how loose the holes are: `snug` (+0.1 mm, press fit),
+  `standard` (+0.15 mm, slides in) or `glue` (+0.25 mm, the default: room for
+  a layer of glue all round, so pins push in easily and the halves can still
+  be lined up before the glue sets).
+- **Glue grooves** (on by default) put a small groove along each pin so
+  trapped air and extra glue can escape, and bevel the ends so the pin finds
+  the hole without scraping the glue off.
+- From the command line: `--pin-size 4|5|6`, `--pin-fit snug|standard|glue`,
+  `--no-glue-grooves`.
 - They're placed along the middle of the seam face, about every 45 mm, with
   at least 1.5 mm of plastic around each hole.
 - Pins print lying down on a small flat, so the layer lines run along the
@@ -82,6 +91,8 @@ the shell's thickness and the details' depth unchanged.
   (named `...a.stl` and `...b.stl`) and get pins across that cut as well.
 
 ![Pin holes on the seam faces](docs/images/seam-pins.png)
+
+![Plain pin and glue-groove pin](docs/images/pins.png)
 
 ## Tests
 
