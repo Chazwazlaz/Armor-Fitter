@@ -3,18 +3,43 @@
 Every seam gets matching round holes in both faces. The pins are printed
 separately (lying on a small flat so the layer lines run along the pin, which
 makes them strong) and glued into the holes when the halves are bonded.
+
+PinOptions sets the pin size (4, 5 or 6 mm), how loose the holes are (snug,
+standard, or glue: room for a glue layer all round), and whether the pins get
+a vent groove and bevelled ends, which make gluing much less messy.
 """
+
+from dataclasses import dataclass
 
 import numpy as np
 import trimesh
 from shapely.geometry import Point
 
-PIN_DIAMETER = 5.0
 PIN_DEPTH = 8.0          # how far a pin goes into each side
-HOLE_CLEARANCE = 0.15    # extra radius on the holes so pins slide in with glue
 EDGE_WALL = 1.5          # material kept between a hole and the outside
 PIN_SPACING = 45.0       # roughly one pin per this many mm of seam
 BED_MM = 256.0
+
+# Extra radius on the holes for each fit. "glue" leaves room for a layer of
+# glue all round, which makes the pins easy to push in and to line up.
+PIN_FITS = {"snug": 0.10, "standard": 0.15, "glue": 0.25}
+PIN_SIZES = (4.0, 5.0, 6.0)
+
+
+@dataclass
+class PinOptions:
+    diameter: float = 5.0
+    fit: str = "glue"
+    glue_grooves: bool = True    # vent groove along each pin + bevelled ends
+
+    @property
+    def hole_radius(self):
+        if self.fit not in PIN_FITS:
+            raise ValueError(f"pin fit must be one of {sorted(PIN_FITS)}")
+        return self.diameter / 2 + PIN_FITS[self.fit]
+
+
+DEFAULT_PINS = PinOptions()
 
 
 def fits_bed(mesh, bed=BED_MM):
@@ -36,13 +61,13 @@ def _seam_polygons(mesh, origin, normal):
     return list(flat.polygons_full), to_3d
 
 
-def pin_positions(mesh, origin, normal):
+def pin_positions(mesh, origin, normal, opts=DEFAULT_PINS):
     """Pin centres (3D) on the cut face of `mesh` at plane (origin, normal).
 
     `normal` points out of `mesh` through the cut face.
     """
     polygons, to_3d = _seam_polygons(mesh, origin, normal)
-    hole_r = PIN_DIAMETER / 2 + HOLE_CLEARANCE
+    hole_r = opts.hole_radius
     centres = []
     for poly in polygons:
         room = poly.buffer(-(hole_r + EDGE_WALL))
@@ -83,8 +108,8 @@ def pin_positions(mesh, origin, normal):
 # Cutting holes and making pins
 
 
-def _hole(centre, normal):
-    hole_r = PIN_DIAMETER / 2 + HOLE_CLEARANCE
+def _hole(centre, normal, opts):
+    hole_r = opts.hole_radius
     length = 2 * (PIN_DEPTH + 0.5)
     cyl = trimesh.creation.cylinder(radius=hole_r, height=length, sections=32)
     align = trimesh.geometry.align_vectors([0, 0, 1], normal)
@@ -93,28 +118,54 @@ def _hole(centre, normal):
     return cyl
 
 
-def drill(mesh, centres, normal):
+def drill(mesh, centres, normal, opts=DEFAULT_PINS):
     """Cut a pin hole at each centre, along `normal`."""
     if len(centres) == 0:
         return mesh
-    holes = [_hole(c, normal) for c in centres]
+    holes = [_hole(c, normal, opts) for c in centres]
     holes = holes[0] if len(holes) == 1 else trimesh.boolean.union(holes)
     return mesh.difference(holes)
 
 
-def make_pins(count):
-    """`count` pins laid out flat, ready to print."""
+def _pin(opts):
+    """One pin lying along X with a flat underside at z = 0."""
     length = 2 * PIN_DEPTH - 1.0
-    r = PIN_DIAMETER / 2
+    r = opts.diameter / 2
+    if opts.glue_grooves:
+        # bevelled ends so the pin finds the hole and doesn't scrape the glue off
+        bevel = min(0.5, r / 3)
+        profile = [[0, 0], [r - bevel, 0], [r, bevel], [r, length - bevel],
+                   [r - bevel, length], [0, length]]
+        pin = trimesh.creation.revolve(np.array(profile), sections=40)
+    else:
+        pin = trimesh.creation.cylinder(radius=r, height=length, sections=40)
+        pin.apply_translation([0, 0, length / 2])
+    # lay it down along X, centred on the origin
+    pin.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    pin.apply_translation(-pin.bounds.mean(axis=0))
+    flat = 0.6
+    keep = trimesh.creation.box(extents=[length + 2, 2 * r + 2, 2 * r])
+    keep.apply_translation([0, 0, flat])            # trims `flat` mm off the bottom
+    pin = pin.intersection(keep)
+    if opts.glue_grooves:
+        # a groove along the top lets trapped air and extra glue escape
+        groove = trimesh.creation.box(extents=[length + 2, 1.0, 1.4])
+        groove.apply_translation([0, 0, r])
+        pin = pin.difference(groove)
+    pin.apply_translation([0, 0, r - flat])
+    return pin
+
+
+def make_pins(count, opts=DEFAULT_PINS):
+    """`count` pins laid out flat in rows of 10, ready to print."""
+    one = _pin(opts)
+    length = one.extents[0]
     pins = []
     for i in range(count):
-        pin = trimesh.creation.cylinder(radius=r, height=length, sections=32)
-        # lay it down and flatten one side so it prints without supports
-        pin.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
-        pin = pin.slice_plane([0, 0, -r + 0.6], [0, 0, 1], cap=True)
         row, col = divmod(i, 10)
-        pin.apply_translation([row * (length + 5), col * (PIN_DIAMETER + 4), r - 0.6])
-        pins.append(pin)
+        p = one.copy()
+        p.apply_translation([row * (length + 5), col * (opts.diameter + 4), 0])
+        pins.append(p)
     return trimesh.util.concatenate(pins)
 
 
@@ -161,7 +212,7 @@ def _half_space_cut(mesh, origin, normal, keep_above):
     return mesh.intersection(box)
 
 
-def prepare_for_print(meshes, seams, bed=BED_MM):
+def prepare_for_print(meshes, seams, bed=BED_MM, opts=DEFAULT_PINS):
     """Split oversized parts, drill pin holes in every seam, and add the pins.
 
     meshes: {file name: mesh}
@@ -174,9 +225,9 @@ def prepare_for_print(meshes, seams, bed=BED_MM):
 
     # existing seams first, while the halves are still whole
     for a, b, origin, normal in seams:
-        centres = pin_positions(out[a], origin, normal)
-        out[a] = drill(out[a], centres, normal)
-        out[b] = drill(out[b], centres, normal)
+        centres = pin_positions(out[a], origin, normal, opts)
+        out[a] = drill(out[a], centres, normal, opts)
+        out[b] = drill(out[b], centres, normal, opts)
         pin_count += len(centres)
 
     # then split anything too big, with pins across each new cut
@@ -190,15 +241,15 @@ def prepare_for_print(meshes, seams, bed=BED_MM):
             # the cut may have been split again; pin whichever pieces touch it
             for pa in [n for n in out if n.startswith(a[:-4])]:
                 for pb in [n for n in out if n.startswith(b[:-4])]:
-                    centres = pin_positions(out[pa], origin, normal)
+                    centres = pin_positions(out[pa], origin, normal, opts)
                     centres = [c for c in centres if _touches(out[pb], c, normal)]
                     if centres:
-                        out[pa] = drill(out[pa], centres, normal)
-                        out[pb] = drill(out[pb], centres, normal)
+                        out[pa] = drill(out[pa], centres, normal, opts)
+                        out[pb] = drill(out[pb], centres, normal, opts)
                         pin_count += len(centres)
 
     if pin_count:
-        out[f"Pins ({pin_count}).stl"] = make_pins(pin_count)
+        out[f"Pins ({pin_count}).stl"] = make_pins(pin_count, opts)
     return out
 
 
@@ -208,7 +259,7 @@ def _touches(mesh, point, normal):
     return bool(mesh.contains([probe])[0])
 
 
-def export_for_print(meshes, folder, pins=True, bed=BED_MM):
+def export_for_print(meshes, folder, pins=True, bed=BED_MM, opts=DEFAULT_PINS):
     """Write print-ready STLs to `folder`. Returns {file name: mesh} written.
 
     With pins=True every seam gets pin holes, oversized parts are split to fit
@@ -218,7 +269,7 @@ def export_for_print(meshes, folder, pins=True, bed=BED_MM):
     from .engine import SEAMS
 
     if pins:
-        ready = prepare_for_print(meshes, SEAMS, bed)
+        ready = prepare_for_print(meshes, SEAMS, bed, opts)
     else:
         ready = dict(meshes)
     os.makedirs(folder, exist_ok=True)

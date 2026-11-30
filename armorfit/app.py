@@ -23,7 +23,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
 from .engine import load_original, resize  # noqa: E402
-from .pins import export_for_print, fits_bed  # noqa: E402
+from .pins import PIN_FITS, PIN_SIZES, PinOptions, export_for_print, fits_bed  # noqa: E402
 from .profile import LENGTH_FIELDS, UNIT_TO_MM, Profile  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -65,7 +65,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Armor Fitter")
-        self.geometry("1150x700")
+        self.geometry("1150x740")
         self.minsize(900, 560)
         self.parts = None
         self.busy = False
@@ -124,6 +124,27 @@ class App(tk.Tk):
                         variable=self.pins_var).grid(row=row, column=0, columnspan=3, sticky="w")
         row += 1
 
+        pin_row = ttk.Frame(form)
+        pin_row.grid(row=row, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        ttk.Label(pin_row, text="Pin size").pack(side="left")
+        self.pin_size_var = tk.StringVar(value="5 mm")
+        ttk.Combobox(pin_row, textvariable=self.pin_size_var, state="readonly", width=6,
+                     values=[f"{d:g} mm" for d in PIN_SIZES]).pack(side="left", padx=(4, 10))
+        ttk.Label(pin_row, text="Fit").pack(side="left")
+        self.pin_fit_var = tk.StringVar(value="glue")
+        ttk.Combobox(pin_row, textvariable=self.pin_fit_var, state="readonly", width=9,
+                     values=list(PIN_FITS)).pack(side="left", padx=(4, 0))
+        row += 1
+        self.grooves_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(form, text="Glue grooves and bevelled ends on pins",
+                        variable=self.grooves_var).grid(row=row, column=0, columnspan=3, sticky="w")
+        row += 1
+        ttk.Label(form, foreground="gray", font=("", 8), wraplength=290,
+                  text="Fit: snug = tight press fit, standard = slides in, "
+                       "glue = room for glue all round (easiest to assemble).").grid(
+            row=row, column=0, columnspan=3, sticky="w")
+        row += 1
+
         buttons = ttk.Frame(form)
         buttons.grid(row=row, column=0, columnspan=3, sticky="we", pady=(14, 0))
         ttk.Button(buttons, text="Save person", command=self.save_profile).pack(side="left")
@@ -136,9 +157,6 @@ class App(tk.Tk):
             row=row, column=0, columnspan=3, sticky="w", pady=(6, 0))
         row += 1
 
-        self.status = tk.StringVar(value="Ready.")
-        ttk.Label(form, textvariable=self.status, wraplength=300,
-                  justify="left").grid(row=row, column=0, columnspan=3, sticky="w", pady=(12, 0))
 
     def _build_preview(self):
         frame = ttk.Frame(self, padding=(0, 12, 12, 12))
@@ -148,6 +166,9 @@ class App(tk.Tk):
         self.fig = Figure(figsize=(8, 6), dpi=90)
         self.canvas = FigureCanvasTkAgg(self.fig, master=frame)
         self.canvas.get_tk_widget().grid(row=0, column=0, sticky="nsew")
+        self.status = tk.StringVar(value="Ready.")
+        ttk.Label(frame, textvariable=self.status, justify="left").grid(
+            row=1, column=0, sticky="w", pady=(8, 0))
         self.fig.text(0.5, 0.5, "Press Preview to see the armor", ha="center", color="gray")
         self.canvas.draw()
 
@@ -321,11 +342,17 @@ class App(tk.Tk):
 
     def export(self):
         add_pins = self.pins_var.get()
+        opts = self.pin_options()
 
         def work(p, k):
             meshes = resize(self.parts, p, keep_cylinder=k)
-            return export_for_print(meshes, os.path.join(OUTPUT, p.name), pins=add_pins)
+            return export_for_print(meshes, os.path.join(OUTPUT, p.name), pins=add_pins, opts=opts)
         self._run(work, self._exported, "Exporting STLs (a few seconds)...")
+
+    def pin_options(self):
+        return PinOptions(diameter=float(self.pin_size_var.get().split()[0]),
+                          fit=self.pin_fit_var.get(),
+                          glue_grooves=self.grooves_var.get())
 
     def _exported(self, profile, meshes):
         folder = os.path.join(OUTPUT, profile.name)

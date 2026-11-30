@@ -58,3 +58,21 @@ def test_pins_fit_their_holes():
     assert pins.is_watertight
     assert len(pins.split()) == 3
     assert P.fits_bed(pins)
+
+
+@pytest.mark.parametrize("opts", [P.PinOptions(4, "snug", False), P.PinOptions(6, "glue", True)])
+def test_pin_options(opts):
+    pin = P._pin(opts)
+    assert pin.is_watertight
+    assert pin.extents[1] == pytest.approx(opts.diameter, abs=0.05)
+    assert opts.hole_radius > opts.diameter / 2
+    if opts.glue_grooves:
+        # the vent groove and bevels take material off a plain pin
+        plain = P._pin(P.PinOptions(opts.diameter, opts.fit, False))
+        assert pin.volume < plain.volume - 5
+
+
+def test_glue_fit_makes_bigger_holes():
+    assert P.PinOptions(fit="glue").hole_radius > P.PinOptions(fit="snug").hole_radius
+    with pytest.raises(ValueError):
+        P.PinOptions(fit="loose").hole_radius
