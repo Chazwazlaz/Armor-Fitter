@@ -1,0 +1,11 @@
+{
+  "name": "example",
+  "units": "in",
+  "height": 70,
+  "chest_around": 40,
+  "front_chest_width": 14.5,
+  "belly_around": 36,
+  "front_belly_width": 18,
+  "front_torso_length": 14.5,
+  "clearance_mm": 5
+}

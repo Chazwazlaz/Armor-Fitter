@@ -33,5 +33,6 @@ Estimated from the files (see `original-analysis.md`):
 | Height | about 178 cm |
 | Chest around | about 99 cm |
 | Front chest width | about 36 cm |
+| Belly around | about 90 cm |
 | Front belly width | about 45 cm |
 | Front torso length | about 37 cm |
