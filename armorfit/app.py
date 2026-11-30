@@ -23,14 +23,13 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
 from .engine import load_original, resize  # noqa: E402
+from .pins import PIN_FITS, PIN_SIZES, PinOptions, export_for_print, fits_bed  # noqa: E402
 from .profile import LENGTH_FIELDS, UNIT_TO_MM, Profile  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PROFILES = os.path.join(ROOT, "profiles")
 ORIGINALS = os.path.join(ROOT, "models", "original")
 OUTPUT = os.path.join(ROOT, "output")
-
-P1P_BED_MM = 256.0
 
 LABELS = {
     "height": "Height",
@@ -52,9 +51,8 @@ HELP = {
 
 
 def fits_p1p(mesh):
-    """True if the part fits the P1P bed in some upright or flat orientation."""
-    dims = sorted(mesh.extents)
-    return all(d <= P1P_BED_MM for d in dims)
+    """True if the part fits the P1P bed."""
+    return fits_bed(mesh)
 
 
 def list_profiles():
@@ -67,7 +65,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Armor Fitter")
-        self.geometry("1150x700")
+        self.geometry("1150x740")
         self.minsize(900, 560)
         self.parts = None
         self.busy = False
@@ -121,6 +119,31 @@ class App(tk.Tk):
         ttk.Checkbutton(form, text="Keep the original round curve",
                         variable=self.cyl_var).grid(row=row, column=0, columnspan=3, sticky="w", pady=(10, 0))
         row += 1
+        self.pins_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(form, text="Add alignment pins and split for the P1P",
+                        variable=self.pins_var).grid(row=row, column=0, columnspan=3, sticky="w")
+        row += 1
+
+        pin_row = ttk.Frame(form)
+        pin_row.grid(row=row, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        ttk.Label(pin_row, text="Pin size").pack(side="left")
+        self.pin_size_var = tk.StringVar(value="5 mm")
+        ttk.Combobox(pin_row, textvariable=self.pin_size_var, state="readonly", width=6,
+                     values=[f"{d:g} mm" for d in PIN_SIZES]).pack(side="left", padx=(4, 10))
+        ttk.Label(pin_row, text="Fit").pack(side="left")
+        self.pin_fit_var = tk.StringVar(value="glue")
+        ttk.Combobox(pin_row, textvariable=self.pin_fit_var, state="readonly", width=9,
+                     values=list(PIN_FITS)).pack(side="left", padx=(4, 0))
+        row += 1
+        self.grooves_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(form, text="Glue grooves and bevelled ends on pins",
+                        variable=self.grooves_var).grid(row=row, column=0, columnspan=3, sticky="w")
+        row += 1
+        ttk.Label(form, foreground="gray", font=("", 8), wraplength=290,
+                  text="Fit: snug = tight press fit, standard = slides in, "
+                       "glue = room for glue all round (easiest to assemble).").grid(
+            row=row, column=0, columnspan=3, sticky="w")
+        row += 1
 
         buttons = ttk.Frame(form)
         buttons.grid(row=row, column=0, columnspan=3, sticky="we", pady=(14, 0))
@@ -134,9 +157,6 @@ class App(tk.Tk):
             row=row, column=0, columnspan=3, sticky="w", pady=(6, 0))
         row += 1
 
-        self.status = tk.StringVar(value="Ready.")
-        ttk.Label(form, textvariable=self.status, wraplength=300,
-                  justify="left").grid(row=row, column=0, columnspan=3, sticky="w", pady=(12, 0))
 
     def _build_preview(self):
         frame = ttk.Frame(self, padding=(0, 12, 12, 12))
@@ -146,6 +166,9 @@ class App(tk.Tk):
         self.fig = Figure(figsize=(8, 6), dpi=90)
         self.canvas = FigureCanvasTkAgg(self.fig, master=frame)
         self.canvas.get_tk_widget().grid(row=0, column=0, sticky="nsew")
+        self.status = tk.StringVar(value="Ready.")
+        ttk.Label(frame, textvariable=self.status, justify="left").grid(
+            row=1, column=0, sticky="w", pady=(8, 0))
         self.fig.text(0.5, 0.5, "Press Preview to see the armor", ha="center", color="gray")
         self.canvas.draw()
 
@@ -318,19 +341,24 @@ class App(tk.Tk):
         self.status.set(self._size_report(meshes))
 
     def export(self):
+        add_pins = self.pins_var.get()
+        opts = self.pin_options()
+
         def work(p, k):
             meshes = resize(self.parts, p, keep_cylinder=k)
-            folder = os.path.join(OUTPUT, p.name)
-            os.makedirs(folder, exist_ok=True)
-            for name, mesh in meshes.items():
-                mesh.export(os.path.join(folder, name))
-            return meshes
+            return export_for_print(meshes, os.path.join(OUTPUT, p.name), pins=add_pins, opts=opts)
         self._run(work, self._exported, "Exporting STLs (a few seconds)...")
+
+    def pin_options(self):
+        return PinOptions(diameter=float(self.pin_size_var.get().split()[0]),
+                          fit=self.pin_fit_var.get(),
+                          glue_grooves=self.grooves_var.get())
 
     def _exported(self, profile, meshes):
         folder = os.path.join(OUTPUT, profile.name)
         self.status.set(f"Saved to output/{profile.name}/\n\n" + self._size_report(meshes))
-        if messagebox.askyesno("Armor Fitter", f"Saved 4 STLs to\n{folder}\n\nOpen the folder?"):
+        if messagebox.askyesno("Armor Fitter",
+                               f"Saved {len(meshes)} STLs to\n{folder}\n\nOpen the folder?"):
             open_folder(folder)
 
     @staticmethod

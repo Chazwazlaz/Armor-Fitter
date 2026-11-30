@@ -54,6 +54,13 @@ PLATES = {
     "lower": (("Lower Armor, Part 1.stl", "Lower Armor, Part 2.stl"), 1125.5, 1325.4),
 }
 
+# The cut between the halves of each plate: (part on the -X side, part on the
+# +X side, a point on the cut plane, the plane normal pointing from first to second).
+SEAMS = [
+    ("Upper Armor, Part 2.stl", "Upper Armor, Part 1.stl", (SEAM_X, 0.0, 0.0), (1.0, 0.0, 0.0)),
+    ("Lower Armor, Part 1.stl", "Lower Armor, Part 2.stl", (SEAM_X, 0.0, 0.0), (1.0, 0.0, 0.0)),
+]
+
 # Typical depth / width ratio of a torso cross-section.
 CHEST_DEPTH_RATIO = 0.72
 BELLY_DEPTH_RATIO = 0.80
