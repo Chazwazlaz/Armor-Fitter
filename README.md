@@ -47,6 +47,8 @@ new width and height while the details keep their original size. Finally the
 plate is wrapped onto an oval matching your chest or belly measurement, with
 the shell's thickness and the details' depth unchanged.
 
+![Original, a smaller person and a bigger person](docs/images/resize-preview.png)
+
 ## Tests
 
 ```
