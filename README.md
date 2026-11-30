@@ -23,6 +23,17 @@ pip install -r requirements.txt
 python tools/analyze_stl.py
 ```
 
+## Quick start for friends (Windows)
+
+1. Install Python 3.11 or newer from https://www.python.org/downloads/ and
+   tick **Add python.exe to PATH** in the installer.
+2. Download this project (the release ZIP, or **Code > Download ZIP**) and
+   unzip it.
+3. Double-click **Setup (run once).bat**.
+4. Double-click **Run Armor Fitter.bat**, type your name and measurements
+   (see `docs/measurements.md`), press **Preview**, then **Export STLs**.
+5. Your print files are in `output\<your name>\`. Open them in Bambu Studio.
+
 ## The app
 
 ```
