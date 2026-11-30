@@ -5,8 +5,8 @@ keeping the armor's details (rivets, emblem, panel lines, strap slots) the
 same shape instead of stretching them. Output pieces are kept within a
 Bambu Lab P1P's 256 x 256 x 256 mm build volume.
 
-Status: step 2 of 4 (resize engine, run from the command line). The desktop
-app comes in step 3.
+Status: step 3 in progress. The resize engine and a simple desktop app work;
+alignment pins and re-splitting for the P1P come next.
 
 - `models/original/` the four original STLs
 - `tools/analyze_stl.py` prints the shape numbers the resizer is built on
@@ -23,7 +23,25 @@ pip install -r requirements.txt
 python tools/analyze_stl.py
 ```
 
-## Resize for one person
+## The app
+
+```
+python app.py
+```
+
+1. Pick a person from the list, or type a new name.
+2. Choose inches, cm or mm and type the six measurements (hints under each
+   box say how to take them). **Save person** stores them in `profiles/`.
+3. **Preview** shows the original armor next to the resized one. Drag to
+   rotate, right-drag to zoom. Each part's size is listed under the buttons,
+   with a warning if it's too big for the P1P.
+4. **Export STLs** writes the four print files to `output/<name>/` and offers
+   to open the folder.
+5. **Open STL file...** previews any STL, for example ones you exported earlier.
+
+![The app](docs/images/app.png)
+
+## Resize from the command line
 
 1. Copy `profiles/example.json` to `profiles/<your name>.json` and fill in your
    measurements (`"units"` can be `"in"`, `"cm"` or `"mm"`).
