@@ -5,8 +5,8 @@ keeping the armor's details (rivets, emblem, panel lines, strap slots) the
 same shape instead of stretching them. Output pieces are kept within a
 Bambu Lab P1P's 256 x 256 x 256 mm build volume.
 
-Status: step 3 in progress. The resize engine and a simple desktop app work;
-alignment pins and re-splitting for the P1P come next.
+Status: step 3 done (resize engine, desktop app, alignment pins, P1P splitting).
+Step 4 (cheap fit-check prints) is next.
 
 - `models/original/` the four original STLs
 - `tools/analyze_stl.py` prints the shape numbers the resizer is built on
@@ -35,8 +35,11 @@ python app.py
 3. **Preview** shows the original armor next to the resized one. Drag to
    rotate, right-drag to zoom. Each part's size is listed under the buttons,
    with a warning if it's too big for the P1P.
-4. **Export STLs** writes the four print files to `output/<name>/` and offers
-   to open the folder.
+4. **Export STLs** writes the print files to `output/<name>/` and offers to
+   open the folder. With **Add alignment pins** ticked (the default), every
+   seam gets matching 5.3 mm holes, any part too big for the P1P is cut in
+   two with holes across the new cut too, and a `Pins (N).stl` file holds
+   the 5 mm pins to print and glue in.
 5. **Open STL file...** previews any STL, for example ones you exported earlier.
 
 ![The app](docs/images/app.png)
@@ -53,7 +56,7 @@ python app.py
 
 3. The four resized STLs land in `output/<your name>/`.
 
-Add `--keep-cylinder` to keep the original round curve and only change the
+Add `--no-pins` to skip pin holes and splitting. Add `--keep-cylinder` to keep the original round curve and only change the
 size, instead of shaping the plates to your chest and belly.
 
 ## How the resizing works
@@ -66,6 +69,19 @@ plate is wrapped onto an oval matching your chest or belly measurement, with
 the shell's thickness and the details' depth unchanged.
 
 ![Original, a smaller person and a bigger person](docs/images/resize-preview.png)
+
+## Alignment pins
+
+- Pins are 5 mm across and 15 mm long; holes are 5.3 mm across and 8.5 mm
+  deep on each side, so there's room for glue.
+- They're placed along the middle of the seam face, about every 45 mm, with
+  at least 1.5 mm of plastic around each hole.
+- Pins print lying down on a small flat, so the layer lines run along the
+  pin and it won't snap at the seam.
+- Parts that don't fit the 256 mm P1P bed are cut across their longest side
+  (named `...a.stl` and `...b.stl`) and get pins across that cut as well.
+
+![Pin holes on the seam faces](docs/images/seam-pins.png)
 
 ## Tests
 

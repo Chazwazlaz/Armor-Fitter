@@ -23,14 +23,13 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
 from .engine import load_original, resize  # noqa: E402
+from .pins import export_for_print, fits_bed  # noqa: E402
 from .profile import LENGTH_FIELDS, UNIT_TO_MM, Profile  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PROFILES = os.path.join(ROOT, "profiles")
 ORIGINALS = os.path.join(ROOT, "models", "original")
 OUTPUT = os.path.join(ROOT, "output")
-
-P1P_BED_MM = 256.0
 
 LABELS = {
     "height": "Height",
@@ -52,9 +51,8 @@ HELP = {
 
 
 def fits_p1p(mesh):
-    """True if the part fits the P1P bed in some upright or flat orientation."""
-    dims = sorted(mesh.extents)
-    return all(d <= P1P_BED_MM for d in dims)
+    """True if the part fits the P1P bed."""
+    return fits_bed(mesh)
 
 
 def list_profiles():
@@ -120,6 +118,10 @@ class App(tk.Tk):
         self.cyl_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(form, text="Keep the original round curve",
                         variable=self.cyl_var).grid(row=row, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        row += 1
+        self.pins_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(form, text="Add alignment pins and split for the P1P",
+                        variable=self.pins_var).grid(row=row, column=0, columnspan=3, sticky="w")
         row += 1
 
         buttons = ttk.Frame(form)
@@ -318,19 +320,18 @@ class App(tk.Tk):
         self.status.set(self._size_report(meshes))
 
     def export(self):
+        add_pins = self.pins_var.get()
+
         def work(p, k):
             meshes = resize(self.parts, p, keep_cylinder=k)
-            folder = os.path.join(OUTPUT, p.name)
-            os.makedirs(folder, exist_ok=True)
-            for name, mesh in meshes.items():
-                mesh.export(os.path.join(folder, name))
-            return meshes
+            return export_for_print(meshes, os.path.join(OUTPUT, p.name), pins=add_pins)
         self._run(work, self._exported, "Exporting STLs (a few seconds)...")
 
     def _exported(self, profile, meshes):
         folder = os.path.join(OUTPUT, profile.name)
         self.status.set(f"Saved to output/{profile.name}/\n\n" + self._size_report(meshes))
-        if messagebox.askyesno("Armor Fitter", f"Saved 4 STLs to\n{folder}\n\nOpen the folder?"):
+        if messagebox.askyesno("Armor Fitter",
+                               f"Saved {len(meshes)} STLs to\n{folder}\n\nOpen the folder?"):
             open_folder(folder)
 
     @staticmethod
