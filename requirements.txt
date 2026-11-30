@@ -2,3 +2,4 @@ numpy>=1.26
 trimesh>=4.0
 scipy>=1.11
 rtree>=1.0
+pytest>=8
