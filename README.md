@@ -39,6 +39,8 @@ python app.py
    to open the folder.
 5. **Open STL file...** previews any STL, for example ones you exported earlier.
 
+![The app](docs/images/app.png)
+
 ## Resize from the command line
 
 1. Copy `profiles/example.json` to `profiles/<your name>.json` and fill in your
