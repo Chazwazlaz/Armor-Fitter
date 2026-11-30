@@ -67,7 +67,8 @@ class Profile:
 
     @classmethod
     def load(cls, path):
-        with open(path, encoding="utf-8") as f:
+        # utf-8-sig also accepts files that Windows saved with a byte-order mark
+        with open(path, encoding="utf-8-sig") as f:
             return cls.from_dict(json.load(f))
 
     def to_dict(self):

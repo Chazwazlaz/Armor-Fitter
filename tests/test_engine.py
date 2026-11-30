@@ -76,3 +76,11 @@ def test_profile_units():
     assert p.chest_around == pytest.approx(1000)
     with pytest.raises(ValueError):
         Profile.from_dict(dict(units="ft", height=6))
+
+
+def test_profile_saved_with_windows_bom(tmp_path):
+    path = tmp_path / "p.json"
+    path.write_bytes(b"\xef\xbb\xbf" + b'{"units": "in", "height": 70, "chest_around": 40, '
+                     b'"front_chest_width": 14.5, "belly_around": 36, "front_belly_width": 18, '
+                     b'"front_torso_length": 14.5}')
+    assert Profile.load(path).height == pytest.approx(1778)
